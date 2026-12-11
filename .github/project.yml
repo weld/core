@@ -1,6 +1,6 @@
 name: Weld Core release
 release:
-  current-version: 7.0.0.Final
-  next-version: 7.0.1-SNAPSHOT
+  current-version: 7.0.1.Final
+  next-version: 7.0.2-SNAPSHOT
 
 
