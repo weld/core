@@ -53,45 +53,40 @@ public class BeanArchiveImpl extends JavaArchiveImpl implements BeanArchive {
     public BeanArchive decorate(Class<?>... classes) {
         descriptor.decorators(classes);
         addClasses(classes);
-        return covarientReturn();
+        return this;
     }
 
     @Override
     public BeanArchive intercept(Class<?>... classes) {
         descriptor.interceptors(classes);
         addClasses(classes);
-        return covarientReturn();
+        return this;
     }
 
     @Override
     public BeanArchive alternate(Class<?>... classes) {
         descriptor.alternatives(classes);
         addClasses(classes);
-        return covarientReturn();
+        return this;
     }
 
     @Override
     public BeanArchive stereotype(Class<?>... classes) {
         descriptor.stereotype(classes);
         addClasses(classes);
-        return covarientReturn();
+        return this;
     }
 
     @Override
     public BeanArchive exclude(BeansXml.Exclude... excludes) {
         descriptor.excludeFilters(excludes);
-        return covarientReturn();
-    }
-
-    @Override
-    protected BeanArchive covarientReturn() {
-        return (BeanArchive) super.covarientReturn();
+        return this;
     }
 
     @Override
     public BeanArchive beanDiscoveryMode(BeanDiscoveryMode mode) {
         descriptor.setBeanDiscoveryMode(mode);
-        return covarientReturn();
+        return this;
     }
 
     @Override
@@ -102,6 +97,6 @@ public class BeanArchiveImpl extends JavaArchiveImpl implements BeanArchive {
     @Override
     public BeanArchive trim() {
         descriptor.trim();
-        return covarientReturn();
+        return this;
     }
 }
