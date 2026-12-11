@@ -548,16 +548,15 @@
                 <module>docs/reference</module>
             </modules>
         </profile>
+        <!-- Verifies that the Weld API version declared in bom/pom.xml matches the one in the parent POM. -->
         <profile>
             <id>bom</id>
             <activation>
-                <property>
-                    <name>release</name>
-                </property>
+                <!-- The bom directory always exists; this is just a trick to keep the profile always active. -->
+                <file>
+                    <exists>bom</exists>
+                </file>
             </activation>
-            <modules>
-                <module>bom</module>
-            </modules>
             <build>
                 <plugins>
                     <plugin>
