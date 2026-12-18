@@ -32,19 +32,13 @@ jobs:
           unzip wildfly-*.zip -d container
           cd container
           mv ./* wildfly/
-      - name: Get Date
-        id: get-date
-        run: |
-          echo "date=$(/bin/date -u '+%Y-%m')" >> "$GITHUB_OUTPUT"
-        shell: bash
-      - name: Cache Maven Repository
-        id: cache-maven
-        uses: actions/cache@v6
+      # Restore the newest cache seed. Only the weekly workflow writes this cache.
+      - name: Restore Maven dependencies
+        uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository
-          # Caching is an automated pre/post action that installs the cache if the key exists and exports the cache
-          # after the job is done. In this case we refresh the cache monthly (by changing key) to avoid unlimited growth.
-          key: q2maven-main-${{ steps.get-date.outputs.date }}
+          key: maven-deps-main-latest
+          restore-keys: maven-deps-main-
       - name: Build Weld SNAPSHOT
         run: mvn clean install -DskipTests -Dno-format -B -V -Dhttp.keepAlive=false -Dmaven.wagon.http.pool=false -Dmaven.wagon.httpconnectionManager.ttlSeconds=120
       - name: Patch WildFly
@@ -62,6 +56,7 @@ jobs:
         with:
           name: wildfly-patched-zip
           path: container/wildfly.zip
+      # Include this PR's freshly built Weld artifacts for the downstream test jobs.
       - name: Tar Maven Repo
         shell: bash
         run: tar -czf maven-repo.tgz -C ~ .m2/repository
@@ -70,9 +65,6 @@ jobs:
         with:
           name: maven-repo
           path: maven-repo.tgz
-      - name: Delete Local Artifacts From Cache
-        shell: bash
-        run: rm -r ~/.m2/repository/org/jboss/weld*
 
   # Weld in-container tests, does NOT include TCKs which are run as a separate job
   incontainer-tests:

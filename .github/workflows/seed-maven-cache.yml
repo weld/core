@@ -1,0 +1,40 @@
+name: Seed Maven dependencies
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    # Execute this workflow only for main branch
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: 17
+          distribution: 'temurin'
+      - name: Choose cache key
+        id: key
+        run: |
+          date -u '+month=%Y-%m' >> "$GITHUB_OUTPUT"
+      # Reuse downloads within the month. Give every scheduled or manual run its own immutable entry.
+      - name: Cache Maven dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-deps-main-${{ steps.key.outputs.month }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: maven-deps-main-${{ steps.key.outputs.month }}-
+      # Populate the cache by running a build with basic tests.
+      # This *can* mean we miss some deps that are used by -Dincontainer setup.
+      # If those build errors re-surface, we might want to expand what gets executed in this weekly cache seed.
+      - name: Build Weld and run the default tests and signature check
+        run: mvn -B -ntp -Dno-format -Dsigtest clean install
+      # Each PR builds its own Weld snapshots. Keep only reusable dependency versions in the shared cache.
+      - name: Remove snapshots before saving the seed
+        run: find ~/.m2/repository -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
