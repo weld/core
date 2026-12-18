@@ -48,6 +48,8 @@ import org.jboss.weld.serialization.spi.ProxyServices;
  */
 public class WeldDefaultProxyServices implements ProxyServices {
 
+    private static final Object MODULE_READ_LOCK = new Object();
+
     // a map of parent CL -> our CL serving as a cache
     private ConcurrentMap<ClassLoader, WeldProxyDeclaringCL> clMap = new ConcurrentHashMap<ClassLoader, WeldProxyDeclaringCL>();
 
@@ -170,24 +172,8 @@ public class WeldDefaultProxyServices implements ProxyServices {
                 thisModule.addReads(lookupClassModule);
             }
 
-            try {
-                // the other module needs to read us, since the proxy we are
-                // about to generate inside that module uses our classes
-
-                MethodHandle ensureReadsMethod = null;
-                if (!lookupClassModule.canRead(thisModule)) {
-                    ensureReadsMethod = generateEnsureReadsMethod(lookupBaseClass);
-                    ensureReadsMethod.invoke(thisModule);
-                }
-
-                if (!lookupClassModule.canRead(apiModule)) {
-                    if (ensureReadsMethod == null) {
-                        ensureReadsMethod = generateEnsureReadsMethod(lookupBaseClass);
-                    }
-                    ensureReadsMethod.invoke(apiModule);
-                }
-            } catch (Throwable t) {
-                throw new RuntimeException(t);
+            if (!lookupClassModule.canRead(thisModule) || !lookupClassModule.canRead(apiModule)) {
+                ensureModuleReads(lookupBaseClass, thisModule, apiModule);
             }
 
             MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(lookupBaseClass, MethodHandles.lookup());
@@ -197,12 +183,32 @@ public class WeldDefaultProxyServices implements ProxyServices {
         }
     }
 
+    private void ensureModuleReads(Class<?> lookupBaseClass, Module thisModule, Module apiModule) {
+        Module targetModule = lookupBaseClass.getModule();
+        synchronized (MODULE_READ_LOCK) {
+            if (targetModule.canRead(thisModule) && targetModule.canRead(apiModule)) {
+                return;
+            }
+            try {
+                MethodHandle ensureReads = generateEnsureReadsMethod(lookupBaseClass);
+                if (!targetModule.canRead(thisModule)) {
+                    ensureReads.invoke(thisModule);
+                }
+                if (!targetModule.canRead(apiModule)) {
+                    ensureReads.invoke(apiModule);
+                }
+            } catch (Throwable t) {
+                throw new RuntimeException(t);
+            }
+        }
+    }
+
     private MethodHandle generateEnsureReadsMethod(Class<?> lookupBaseClass)
             throws IllegalAccessException, NoSuchMethodException {
         MethodHandles.Lookup privateLookup = MethodHandles.privateLookupIn(lookupBaseClass, MethodHandles.lookup());
 
         return privateLookup.findStatic(
-                // Define a hidden helper class in the *target* module/package
+                // Define the helper class in the *target* module/package
                 privateLookup.defineClass(generateReadsHelperBytes(lookupBaseClass)),
                 "ensureReads",
                 MethodType.methodType(void.class, Module.class));
