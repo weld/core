@@ -2,7 +2,7 @@ name: Weld CI
 
 on:
   pull_request:
-    branches: [ main ]
+    branches: [ main, '[0-9]+.[0-9]+' ]
     # Do not run for non-code changes
     paths-ignore:
       - '.gitignore'
@@ -32,12 +32,12 @@ jobs:
           unzip wildfly-*.zip -d container
           cd container
           mv ./* wildfly/
-      # Restore the newest cache seed. Only the weekly workflow writes this cache.
+      # Prefer the target branch's seed. A new maintenance branch can start with the main seed.
       - name: Restore Maven dependencies
         uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository
-          key: maven-deps-main-latest
+          key: maven-deps-${{ github.base_ref }}-
           restore-keys: maven-deps-main-
       - name: Build Weld SNAPSHOT
         run: mvn clean install -DskipTests -Dno-format -B -V -Dhttp.keepAlive=false -Dmaven.wagon.http.pool=false -Dmaven.wagon.httpconnectionManager.ttlSeconds=120
