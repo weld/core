@@ -1,0 +1,58 @@
+name: Seed Maven dependencies
+
+on:
+  push:
+    branches: [ '6.0' ]
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    if: ${{ !github.event.deleted }}
+    # Per branch, the running seed continues and one more can wait.
+    # A new trigger replaces any pending seed job for that branch.
+    concurrency: maven-seed-${{ github.ref }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Choose cache key
+        id: key
+        run: |
+          # Use the date of this week's Monday so later pushes can reuse the exact key.
+          read -r today weekday <<< "$(date -u '+%F %u')"
+          entry=$(date -u -d "$today - $((weekday - 1)) days" +%F)
+          echo "key=maven-deps-${GITHUB_REF_NAME}-$entry" >> "$GITHUB_OUTPUT"
+          echo "prefix=maven-deps-${GITHUB_REF_NAME}-${entry:0:7}-" >> "$GITHUB_OUTPUT"
+      # Later pushes in the same week only need to know that the seed exists.
+      - name: Check for this week's maintenance seed
+        id: lookup
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - uses: actions/checkout@v7
+        if: steps.lookup.outputs.cache-hit != 'true'
+      - uses: actions/setup-java@v6.3.0
+        if: steps.lookup.outputs.cache-hit != 'true'
+        with:
+          java-version: 17
+          distribution: 'temurin'
+      # Reuse downloads within the month.
+      - name: Cache Maven dependencies
+        if: steps.lookup.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.key.outputs.key }}
+          restore-keys: ${{ steps.key.outputs.prefix }}
+      # Populate the cache by running a build with basic tests.
+      # This *can* mean we miss some deps that are used by -Dincontainer setup.
+      # If those build errors re-surface, we might want to expand what gets executed in this weekly cache seed.
+      - name: Build Weld and run the default tests
+        if: steps.lookup.outputs.cache-hit != 'true'
+        run: mvn -B -ntp -Dno-format clean install
+      # Each PR builds its own Weld snapshots. Keep only reusable dependency versions in the shared cache.
+      - name: Remove snapshots before saving the seed
+        if: steps.lookup.outputs.cache-hit != 'true'
+        run: find ~/.m2/repository -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
