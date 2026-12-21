@@ -28,8 +28,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.m2/repository
-          key: maven-deps-main-${{ steps.key.outputs.month }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: maven-deps-main-${{ steps.key.outputs.month }}-
+          key: maven-deps-${{ github.ref_name }}-${{ steps.key.outputs.month }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: maven-deps-${{ github.ref_name }}-${{ steps.key.outputs.month }}-
       # Populate the cache by running a build with basic tests.
       # This *can* mean we miss some deps that are used by -Dincontainer setup.
       # If those build errors re-surface, we might want to expand what gets executed in this weekly cache seed.
