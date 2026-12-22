@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
 
+env:
+  MAVEN_ARGS: --settings .github/mvn-settings.xml
+
 jobs:
   seed:
     if: ${{ !github.event.deleted }}
