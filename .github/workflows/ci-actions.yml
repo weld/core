@@ -56,6 +56,13 @@ jobs:
         with:
           name: wildfly-patched-zip
           path: container/wildfly.zip
+      - name: Resolve integration test dependencies
+        run: |
+          # Warm the shared .m2 cache - useful in case seed job doesn't exist for this run.
+          # Resolve the profiles before archiving .m2 to prevent repeated downloads across test jobs.
+          mvn -B -ntp -Dincontainer dependency:resolve
+          mvn -B -ntp -Dincontainer=se -f jboss-tck-runner/pom.xml dependency:resolve
+          mvn -B -ntp -Dincontainer=weld-se-coop -f environments/servlet/tests/tomcat/pom.xml dependency:resolve
       # Include this PR's freshly built Weld artifacts for the downstream test jobs.
       - name: Tar Maven Repo
         shell: bash
