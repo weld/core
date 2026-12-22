@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  MAVEN_ARGS: --settings .github/mvn-settings.xml
+
 jobs:
   seed:
     # Scheduled and manual refreshes belong on main. Maintenance pushes are filtered above.

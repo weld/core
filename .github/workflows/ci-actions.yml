@@ -10,6 +10,9 @@ on:
       - '*.adoc'
       - '*.txt'
 
+env:
+  MAVEN_ARGS: --settings .github/mvn-settings.xml
+
 jobs:
   # builds Weld snapshot, downloads WFLY and upgrades it, prepares ENV variable
   initial-build:
