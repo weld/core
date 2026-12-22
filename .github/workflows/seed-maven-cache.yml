@@ -55,12 +55,16 @@ jobs:
           path: ~/.m2/repository
           key: ${{ steps.key.outputs.key }}
           restore-keys: ${{ steps.key.outputs.prefix }}
-      # Populate the cache by running a build with basic tests.
-      # This *can* mean we miss some deps that are used by -Dincontainer setup.
-      # If those build errors re-surface, we might want to expand what gets executed in this weekly cache seed.
       - name: Build Weld and run the default tests and signature check
         if: steps.lookup.outputs.cache-hit != 'true'
         run: mvn -B -ntp -Dno-format -Dsigtest clean install
+      - name: Resolve integration test dependencies
+        if: steps.lookup.outputs.cache-hit != 'true'
+        run: |
+          # Warm the branch's .m2 cache so PRs can reuse integration test dependencies across runs.
+          mvn -B -ntp -Dincontainer dependency:resolve
+          mvn -B -ntp -Dincontainer=se -f jboss-tck-runner/pom.xml dependency:resolve
+          mvn -B -ntp -Dincontainer=weld-se-coop -f environments/servlet/tests/tomcat/pom.xml dependency:resolve
       # Each PR builds its own Weld snapshots. Keep only reusable dependency versions in the shared cache.
       - name: Remove snapshots before saving the seed
         if: steps.lookup.outputs.cache-hit != 'true'
