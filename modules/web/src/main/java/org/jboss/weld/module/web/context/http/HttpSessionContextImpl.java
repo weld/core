@@ -20,6 +20,7 @@ import org.jboss.weld.contexts.beanstore.SimpleBeanIdentifierIndexNamingScheme;
 import org.jboss.weld.logging.ContextLogger;
 import org.jboss.weld.module.web.context.beanstore.http.EagerSessionBeanStore;
 import org.jboss.weld.module.web.context.beanstore.http.LazySessionBeanStore;
+import org.jboss.weld.module.web.servlet.SessionHolder;
 import org.jboss.weld.serialization.BeanIdentifierIndex;
 
 public class HttpSessionContextImpl extends AbstractBoundContext<HttpServletRequest> implements HttpSessionContext {
@@ -96,19 +97,27 @@ public class HttpSessionContextImpl extends AbstractBoundContext<HttpServletRequ
 
     private void checkBeanIdentifierIndexConsistency(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
+        if (session == null) {
+            // The held session is either being created, or was invalidated by a concurrent request
+            session = SessionHolder.getSessionIfExists();
+        }
         if (session != null) {
             BeanIdentifierIndex index = getServiceRegistry().get(BeanIdentifierIndex.class);
             if (index != null && index.isBuilt()) {
-                Object hash = session.getAttribute(KEY_BEAN_ID_INDEX_HASH);
-                if (hash != null) {
-                    if (!index.getIndexHash().equals(hash)) {
-                        throw ContextLogger.LOG.beanIdentifierIndexInconsistencyDetected(hash.toString(), index.getDebugInfo());
-                    }
-                } else {
+                Object hash;
+                try {
+                    hash = session.getAttribute(KEY_BEAN_ID_INDEX_HASH);
                     // Skip if bean index is empty
-                    if (!index.isEmpty()) {
+                    if (hash == null && !index.isEmpty()) {
                         session.setAttribute(KEY_BEAN_ID_INDEX_HASH, index.getIndexHash());
                     }
+                } catch (IllegalStateException e) {
+                    // The session was invalidated by a concurrent request, so this request has no session
+                    SessionHolder.clear();
+                    return;
+                }
+                if (hash != null && !index.getIndexHash().equals(hash)) {
+                    throw ContextLogger.LOG.beanIdentifierIndexInconsistencyDetected(hash.toString(), index.getDebugInfo());
                 }
             }
         }
